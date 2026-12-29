@@ -1,0 +1,20 @@
+THE NIGHT RIVER
+a 4k intro by georgri
+
+Platform    : Windows, 32-bit (runs on 64-bit Windows)
+Category    : 4k intro
+Size        : 3876 bytes
+Resolution  : 1920x1080, fullscreen
+Duration    : 109 seconds, then it exits by itself
+Quit        : Esc
+
+Requirements: a GPU with OpenGL 4.1, and a working sound device.
+              On a laptop with two GPUs it asks for the faster one.
+
+There is no setup and no windowed mode. Just run night-river.exe.
+
+A night photograph of a river embankment: the railing, the bridge,
+trains passing above the navigation lights, then the camera goes down.
+
+georgri
+https://github.com/georgri/the-night-river

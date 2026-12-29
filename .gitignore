@@ -1,0 +1,8 @@
+build/
+shots/
+tools/wine/
+tools/wineprefix/
+tools/crinkler/
+tools/*.zip
+tools/*.exe
+.DS_Store

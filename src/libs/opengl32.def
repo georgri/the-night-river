@@ -1,0 +1,6 @@
+LIBRARY opengl32.dll
+EXPORTS
+wglCreateContext@4
+wglMakeCurrent@8
+wglGetProcAddress@4
+glRects@16

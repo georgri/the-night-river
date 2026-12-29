@@ -1,0 +1,8 @@
+LIBRARY user32.dll
+EXPORTS
+ChangeDisplaySettingsA@8
+CreateWindowExA@48
+GetDC@4
+ShowCursor@4
+PeekMessageA@20
+GetAsyncKeyState@4

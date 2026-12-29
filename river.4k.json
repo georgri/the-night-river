@@ -1,0 +1,130 @@
+{
+  "format": "4k-demo-studio/1",
+  "engine": "river",
+  "title": "The Night River",
+  "graphics": {
+    "exposure": 0.6,
+    "gamma": 0.45,
+    "grain": 0.05,
+    "blue": 300,
+    "amber": 60,
+    "shader": "#version 130\nout vec4 o;\nuniform int t;\n\nvec3 N, G;\nfloat T, M, Z, A, B, C;\n\nfloat hs(vec2 p)\n{\n\treturn fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5);\n}\n\nfloat ns(vec2 p)\n{\n\tvec2 i = floor(p), f = fract(p);\n\tf *= f * (3. - 2. * f);\n\treturn mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + 1.), f.x), f.y);\n}\n\n// u runs along the railing, v is height above the granite curb\nfloat rail(float u, float v)\n{\n\tfloat q = u - 6.5, pu = mod(q + 1.2, 2.4) - 1.2;\n\tif (v < 0. || mod(q + .3, 9.6) < .6) return 0.;\n\tif (abs(pu) < .03 && v < 1. || length(vec2(pu, v - 1.07)) < .055) return 1.;\n\tif (v < .04 || v > .7 && v < .74 || v > .906 && v < 1.) return 1.;\n\tif (v < .7) {\n\t\tfloat x = mod(u, .4), y = v - .37;\n\t\treturn step(min(abs(length(vec2(x, y)) - .3), abs(length(vec2(x - .4, y)) - .3)), .016)\n\t\t\t+ step(length(vec2(x - .2, y * .45)), .03);\n\t}\n\tif (v < .906)\n\t\treturn float((524669055 >> (int(mod(u * 30., 6.)) + 6 * int((v - .74) * 30.))) & 1);\n\treturn 0.;\n}\n\nvoid bx(vec3 ro, vec3 rd, vec3 c, vec3 b, float m)\n{\n\tvec3 i = 1. / rd, k = (c - ro) * i, h = abs(i) * b, a = k - h;\n\tfloat n = max(max(a.x, a.y), a.z);\n\tif (n < min(min(k.x + h.x, k.y + h.y), k.z + h.z) && n > 0. && n < T) {\n\t\tT = n;\n\t\tM = m;\n\t\tN = -sign(rd) * step(a.yzx, a) * step(a.zxy, a);\n\t}\n}\n\nvoid lt(vec3 ro, vec3 rd, vec3 p, vec3 c, float r, float s)\n{\n\tvec3 q = p - ro;\n\tfloat t = dot(q, rd);\n\tif (t > 0. && t < T) {\n\t\tq -= rd * t;\n\t\tq.y *= s;\n\t\tfloat d = dot(q, q);\n\t\tG += c * (r * r / (d + r * r) + .006 * exp(-sqrt(d) / t * 60.));\n\t}\n}\n\nvoid hit(vec3 ro, vec3 rd)\n{\n\tT = 1e4;\n\tM = 0.;\n\tfloat t = -ro.y / rd.y;\n\tvec3 p = ro + rd * t;\n\tif (t > 0. && p.x > .3) { T = t; M = 2.; N = vec3(0, 1, 0); }\n\tt = (-1.3 - ro.y) / rd.y;\n\tp = ro + rd * t;\n\tif (t > 0. && t < T && p.x < 0.) { T = t; M = 1.; N = vec3(0, 1, 0); }\n\tt = -ro.x / rd.x;\n\tp = ro + rd * t;\n\tif (t > 0. && t < T && rail(p.z, p.y - .15) > 0.) { T = t; M = 3.; N = vec3(sign(ro.x), 0, 0); }\n\tbx(ro, rd, vec3(0, -.6, 0), vec3(.3, .75, 1e4), 4.);\n\tbx(ro, rd, vec3(0, 1.15, 0), vec3(.05, .05, 1e4), 3.);\n\tfor (int i = 0; i < 40; i++)\n\t\tbx(ro, rd, vec3(0, .6, 6.5 + 9.6 * float(i)), vec3(.28, .62, .28), 4.);\n\tbx(ro, rd, vec3(-710, 9.8, 120), vec3(790, 1.8, 6), 5.);\n\tbx(ro, rd, vec3(A - 100., 13, 117.6), vec3(100, 1.4, 1.3), 6.);\n\tbx(ro, rd, vec3(C - 100., 13, 117.6), vec3(100, 1.4, 1.3), 6.);\n\tbx(ro, rd, vec3(B + 100., 13, 121), vec3(100, 1.4, 1.3), 6.);\n\tfor (int i = 0; i < 4; i++)\n\t\tbx(ro, rd, vec3(16. - 70. * float(i), 3.3, 120), vec3(5, 4.7, 5), 5.);\n\tfor (int i = 0; i < 22; i++) {\n\t\tbx(ro, rd, vec3(-480. + 28. * float(i), 15.5, 113.5), vec3(.2, 4, .2), 3.);\n\t\tbx(ro, rd, vec3(7.5, 4, 30. * float(i) + 8.), vec3(.1, 4, .1), 3.);\n\t}\n\tbx(ro, rd, vec3(-340, 30, 160), vec3(20, 31.3, 16), 7.);\n\tbx(ro, rd, vec3(-320, 0, 500), vec3(100, 1.5, 1e3), 8.);\n}\n\nvec3 lamps(vec3 p, vec3 n)\n{\n\tvec3 c = vec3(.002), l;\n\tfor (int i = -1; i < 14; i++) {\n\t\tl = vec3(7.5, 8, 30. * float(i) + 8.) - p;\n\t\tc += vec3(1, .55, .25) * {{graphics.amber}} * max(dot(n, normalize(l)), 0.) / dot(l, l);\n\t}\n\tl = vec3(-130, 6, 113) - p;\n\treturn c + vec3(.2, .7, 1) * {{graphics.blue}} * max(dot(n, normalize(l)), 0.) / dot(l, l);\n}\n\nvec3 shade(vec3 ro, vec3 rd, float s)\n{\n\thit(ro, rd);\n\tvec3 p = ro + rd * T, c = mix(vec3(.012, .01, .01), vec3(.003, .0025, .003), sqrt(max(rd.y * 5., 0.)));\n\tif (M == 2.)\n\t\tc = lamps(p, N) * vec3(.9, .85, .8) * (.3 + .1 * ns(p.xz * 9.)) * (1. - vec3(.5, .6, .7) * smoothstep(.88, .9, ns(p.xz * 7.)));\n\tif (M == 3.)\n\t\tc = lamps(p, N) * vec3(.04, .05, .065) + vec3(.003, .004, .005);\n\tif (M == 4.)\n\t\tc = lamps(p, N) * (.35 + .1 * ns(p.yz * 20.));\n\tif (M == 5.)\n\t\tc = lamps(p, N) * .4 + .03 * max(-N.z, 0.);\n\tif (M == 6.) {\n\t\tfloat x = p.z < 119.3 ? (p.x > A - 201. ? A : C) - p.x : p.x - B;\n\t\tc = vec3(.01, .02, .04) + step(mod(x, 1.8), 1.1) * step(abs(p.y - 12.9), .6) * step(1.5, mod(x, 22.)) * vec3(.5, .8, 1) * (.5 + hs(floor(vec2(x / 1.8)))) * 2.;\n\t}\n\tif (M == 7.) {\n\t\tfloat f = N.x != 0. ? p.z : p.x;\n\t\tc = vec3(1, .85, .7) * (step(mod(f, 3.), 1.8) * step(mod(p.y, 3.5), 2.2) * hs(floor(vec2(f / 3., p.y / 3.5))) * 1.5 + step(mod(f, 6.), .4) * .8);\n\t}\n\tif (M == 8.)\n\t\tc = vec3(.01, .008, .008);\n\tG = vec3(0);\n\tfor (int i = 0; i < 16; i++)\n\t\tlt(ro, rd, vec3(7.5, 8, 30. * float(i) + 8.), vec3(1, .55, .25) * 3., .4, s);\n\tfor (int i = 0; i < 22; i++)\n\t\tlt(ro, rd, vec3(-480. + 28. * float(i), 19.5, 113.5), vec3(1, .5, .2) * 3., .5, s);\n\tfor (int i = 0; i < 70; i++) {\n\t\tfloat h = hs(vec2(i, 3)), z = -100. + 14. * float(i);\n\t\tlt(ro, rd, vec3(-222. - h * 30., 2. + 9. * hs(vec2(i, 7)), z), mix(vec3(1, .6, .3), vec3(.8, .9, 1), h) * h * 2., .4, s);\n\t\tlt(ro, rd, vec3(-200. + 260. * h, 1. + 12. * hs(vec2(i, 9)), 500. + 6. * z), vec3(1, .7, .4) * 3., 1., s);\n\t}\n\tlt(ro, rd, vec3(-130, 6, 113), vec3(.2, .7, 1) * 4., 2., s);\n\tfor (int i = 0; i < 6; i++) {\n\t\tfloat d = i / 2 == 1 ? -1. : 1., x = (i < 2 ? A : i < 4 ? B : C) + .3 * d, z = 118.7 - 1.7 * d + 1.2 * float(i & 1);\n\t\tlt(ro, rd, vec3(x, 12.2, z), vec3(1, .95, .85) * 6., .18, s);\n\t\tlt(ro, rd, vec3(x - 200.6 * d, 12.2, z), vec3(1, .05, .02) * 3., .15, s);\n\t\tfor (int j = 1; j < 12; j++)\n\t\t\tlt(ro, rd, vec3(x + 3. * d * float(j), 12, z), vec3(1, .95, .85) * .12 / float(j), .8, s);\n\t}\n\tfor (int i = 0; i < 4; i++) {\n\t\tvec2 k = vec2(i & 1, i / 2) * 2. - 1.;\n\t\tlt(ro, rd, vec3(-340. + 19. * k.x, 63, 160. + 15. * k.y), vec3(1, .05, .02) * 4. * step(.04, fract(Z / {{motion.beacon}})), .5, s);\n\t\tlt(ro, rd, vec3(-89. + k.x * (k.y > 0. ? 28. : 2.5), 7.6, 113.7),\n\t\t\tmix(vec3(.1, 1, .3), vec3(1, .05, .02), abs(step(0., k.y) - step(.5, fract(Z / {{motion.signal}})))) * 3., .4, s);\n\t}\n\tc = mix(c, vec3(.012, .01, .01), 1. - exp(-T * .0008));\n\treturn c + G;\n}\n\nconst int S[40] = int[](422, 1424, 4102, 6182, 4323, 10630, 8576, 8224, 8411, 16390, 16800, 18470, 21526, 27014, 24960, 24608, 26659, 26835, 28678, 30758, 28899, 33190, 34192, 40966, 41382, 43427, 43203, 42208, 46102, 49552, 50214, 55686, 53632, 53280, 53467, 57350, 57766, 59811, 59587, 58592);\n\nfloat txt(vec2 p)\n{\n\tfloat d = 9.;\n\tfor (int i = 0; i < 40; i++) {\n\t\tfloat x = 7. * float(S[i] >> 12);\n\t\tvec2 a = vec2(float(S[i] >> 9 & 7) + x, S[i] >> 6 & 7), b = vec2(float(S[i] >> 3 & 7) + x, S[i] & 7) - a;\n\t\ta = p - a;\n\t\td = min(d, length(a - b * clamp(dot(a, b) / dot(b, b), 0., 1.)));\n\t}\n\treturn d;\n}\n\nvoid main()\n{\n\tZ = float(t) * .001;\n\tfloat E = Z - {{camera.drop}}, k = clamp((E - 2.5) / 1.5, 0., 1.);\n\tk *= k;\n\tA = {{music.speed}} * Z - {{music.first}};\n\tC = {{music.speed}} * Z - {{music.second}};\n\tB = {{music.returnX}} - {{music.speed}} * (Z < 57. ? Z + 5. : Z - 55.);\n\tvec3 c = vec3(0), ro = vec3({{camera.x}} + .6 * k, {{camera.height}} - 1.45 * k, .4 * k),\n\t\tf = normalize(mix(vec3({{camera.yaw}}, {{camera.pitch}}, .788), vec3(.2, -1, .5), .8 * k)\n\t\t\t+ vec3(sin(Z * 1.1) + .5 * sin(Z * 2.3), sin(Z * 1.7) + .6 * sin(Z * .9), 0) * {{camera.sway}}\n\t\t\t+ vec3(sin(Z * 19.), sin(Z * 23.), sin(Z * 17.)) * {{camera.shock}} * smoothstep(0., 2.5, E) * (1. - k)),\n\t\tr = normalize(cross(vec3(sin(k * {{camera.roll}}), cos(k * {{camera.roll}}), 0), f)), v = cross(f, r), L = vec3((A < {{camera.x}} ? A : C) + .5, 12.2, 117.6) - ro;\n\tvec2 u, q = gl_FragCoord.xy / vec2(1920, 1080);\n\tfor (int k = 0; k < 2; k++) {\n\t\tu = (2. * (gl_FragCoord.xy + .25 + float(k) * .5) - vec2(1920, 1080)) / 1080.;\n\t\tvec3 rd = normalize(u.x * r + u.y * v + {{camera.lens}} * f);\n\t\tvec3 a = shade(ro, rd, 1.);\n\t\tif (M == 1.) {\n\t\t\tvec3 p = ro + rd * T;\n\t\t\tvec2 w = p.xz * vec2(.6, 3.) + vec2(Z * {{motion.flowX}}, Z * {{motion.flowY}});\n\t\t\tfloat h = ns(w);\n\t\t\trd = reflect(rd, normalize(vec3((ns(w + vec2(.05, 0)) - h) * .8, 1, (ns(w + vec2(0, .05)) - h) * .3)));\n\t\t\ta = vec3(.004, .005, .006) + (.02 + .98 * pow(1. - rd.y, 5.)) * shade(p, rd, .04);\n\t\t\ta = mix(a, vec3(.012, .01, .01), 1. - exp(-length(p - ro) * .0008));\n\t\t}\n\t\tc += a;\n\t}\n\thit(ro, normalize(L));\n\tfloat l = length(L), i = T < l - 1. ? 0. : pow(max(-L.x / l, 0.), 3.) * 150. / l;\n\tvec2 s = vec2(dot(L, r), dot(L, v)) / dot(L, f) * {{camera.lens}}, d = u - s;\n\tc += i * (vec3(.5, .6, 1) * (8. * exp(-abs(d.y) * 150.) + 6. * exp(-abs(d.y) * 800.)) * smoothstep(.9, 0., abs(d.x)) + vec3(1, .9, .8) * .003 / (dot(d, d) + .003)\n\t\t+ pow(abs(cos(atan(d.y, d.x) * 6.)), 40.) * exp(-length(d) * 15.));\n\tfor (int g = 1; g < 6; g++)\n\t\tc += i * .03 * mix(vec3(.2, .5, 1), vec3(1, .5, .2), fract(float(g) * .37)) * smoothstep(.02 * float(g), .016 * float(g), length(u - s * (1. - .45 * float(g))));\n\tc = (1. - exp(-c * {{graphics.exposure}})) * pow(16. * q.x * q.y * (1. - q.x) * (1. - q.y), .25);\n\tc = mix(c, vec3(.025, .015, .008) * (.6 + .4 * ns(u * 5.)), step(4., E));\n\tc = c * (1. - smoothstep(4.5, 7.5, E)) + smoothstep(8., 10.5, E) * smoothstep(.3, .12, txt(u / .014 + vec2(51, 3)));\n\to = vec4(pow(c, vec3({{graphics.gamma}})) + (ns(gl_FragCoord.xy * .4 + hs(vec2(Z)) * 999.) - .5) * {{graphics.grain}}, 1);\n}\n"
+  },
+  "music": {
+    "speed": 22,
+    "first": 890,
+    "second": 1660,
+    "returnX": 216,
+    "bogies": [
+      0,
+      2000,
+      6000,
+      8000
+    ]
+  },
+  "synth": {
+    "seed": 1,
+    "brown": 6,
+    "rumble": 5,
+    "clack": 2,
+    "traffic": 160,
+    "train": 5,
+    "impact": 200
+  },
+  "camera": {
+    "x": 1.4,
+    "height": 1.55,
+    "yaw": -0.616,
+    "pitch": -0.08,
+    "sway": 0.004,
+    "shock": 0.04,
+    "roll": 1.3,
+    "lens": 1.9,
+    "drop": 95,
+    "keys": []
+  },
+  "motion": {
+    "flowX": 0.1,
+    "flowY": 0.5,
+    "beacon": 7,
+    "signal": 30
+  },
+  "labels": {
+    "camera": [
+      "Набережная",
+      "Падение",
+      "Земля"
+    ],
+    "motion": [
+      "Река",
+      "Второй проход",
+      "Титры"
+    ],
+    "music": [
+      "Гул",
+      "А",
+      "C",
+      "Удар"
+    ]
+  },
+  "panels": {
+    "graphics": [
+      {"title":"Изображение","controls":[
+        {"key":"exposure","label":"Экспозиция","min":0.02,"max":3,"step":0.01,"default":0.6},
+        {"key":"gamma","label":"Гамма","min":0.1,"max":1.5,"step":0.01,"default":0.45},
+        {"key":"grain","label":"Зерно","min":0,"max":0.4,"step":0.001,"default":0.05}
+      ]},
+      {"title":"Свет","controls":[
+        {"key":"blue","label":"Подсветка моста","min":1,"max":1200,"step":0.5,"default":300},
+        {"key":"amber","label":"Фонари","min":1,"max":250,"step":0.5,"default":60}
+      ]}
+    ],
+    "music": [
+      {"title":"Движение поездов","controls":[
+        {"key":"speed","label":"Скорость составов","min":8,"max":45,"step":1,"unit":"м/с","default":22},
+        {"key":"first","label":"Старт A","min":0,"max":3500,"step":1,"unit":"м","default":890},
+        {"key":"returnX","label":"Встречный B","min":0,"max":2000,"step":1,"unit":"м","default":216},
+        {"key":"second","label":"Старт C","min":0,"max":4000,"step":1,"unit":"м","default":1660}
+      ]},
+      {"title":"Ритм","hint":"Позиции колёс в двенадцатиметровом цикле. Скорость и старт поездов общие для GLSL и звука.","controls":[
+        {"key":"bogies","label":"Стук колёс","min":0,"max":11999,"step":1,"unit":"мм","default":[0,2000,6000,8000]}
+      ]}
+    ],
+    "synth": [
+      {"title":"Фильтры","tag":"22 050 Гц","controls":[
+        {"key":"seed","label":"Шумовой ключ","min":1,"max":65535,"step":1,"default":1},
+        {"key":"brown","label":"Спад гула","min":4,"max":12,"step":1,"default":6},
+        {"key":"rumble","label":"Фильтр поезда","min":1,"max":12,"step":1,"default":5},
+        {"key":"clack","label":"Фильтр стука","min":1,"max":12,"step":1,"default":2}
+      ]},
+      {"title":"Уровни","controls":[
+        {"key":"traffic","label":"Улица","min":0,"max":300,"step":1,"default":160},
+        {"key":"train","label":"Громкость поезда","min":0,"max":10,"step":1,"default":5},
+        {"key":"impact","label":"Удар о землю","min":0,"max":420,"step":1,"default":200}
+      ]}
+    ],
+    "camera": [
+      {"title":"Параметры","controls":[
+        {"key":"x","label":"Точка X","min":-4,"max":5,"step":0.01,"unit":"м","default":1.4},
+        {"key":"height","label":"Высота","min":1.46,"max":3,"step":0.01,"unit":"м","default":1.55},
+        {"key":"yaw","label":"Горизонталь","min":-2,"max":2,"step":0.001,"default":-0.616},
+        {"key":"pitch","label":"Вертикаль","min":-1,"max":1,"step":0.001,"default":-0.08},
+        {"key":"sway","label":"Дрожание","min":0,"max":0.06,"step":0.0001,"default":0.004},
+        {"key":"shock","label":"Срыв","min":0,"max":0.25,"step":0.001,"default":0.04},
+        {"key":"roll","label":"Поворот","min":0,"max":3.14,"step":0.01,"unit":"рад","default":1.3},
+        {"key":"lens","label":"Фокус","min":0.5,"max":4,"step":0.01,"default":1.9},
+        {"key":"drop","label":"Начало финала","min":30,"max":98,"step":1,"unit":"с","default":95}
+      ]}
+    ],
+    "motion": [
+      {"title":"Вода","controls":[
+        {"key":"flowX","label":"Течение X","min":-2,"max":2,"step":0.01,"default":0.1},
+        {"key":"flowY","label":"Течение Y","min":-2,"max":2,"step":0.01,"default":0.5}
+      ]},
+      {"title":"Огни","controls":[
+        {"key":"beacon","label":"Маяк","min":1,"max":24,"step":0.1,"unit":"с","default":7},
+        {"key":"signal","label":"Светофор","min":2,"max":120,"step":0.5,"unit":"с","default":30}
+      ]}
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+*.exe binary
+*.zip binary
+*.jpg binary
+*.png binary
+*.txt -text whitespace=cr-at-eol
+*.bat -text
+shader.inl -text

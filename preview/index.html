@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>night-river-4k preview</title>
+<style>
+  body { margin: 0; background: #000; color: #ccc; font: 13px monospace; }
+  canvas { width: 100vw; aspect-ratio: 16 / 9; display: block; }
+  #log { white-space: pre-wrap; color: #f66; padding: 8px; }
+  #bar { padding: 6px 8px; }
+</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<div id="bar"><span id="info"></span> <button id="play">play from start with sound</button> <button id="save">save PNG</button></div>
+<div id="log"></div>
+<script>
+// Renders ../scene.frag exactly like the Windows intro does (one fullscreen quad, 1920x1080,
+// uniform int t = milliseconds since start), translating the "#version 130" header to WebGL2.
+// Polls the file and recompiles on change. Add ?t=<seconds> to freeze time. Loops after 109 s, where the exe exits.
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true });
+const log = document.getElementById('log'), info = document.getElementById('info');
+const vs = '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}';
+const frozen = new URLSearchParams(location.search).get('t');
+let start = performance.now();
+let last = '', prog = null, loc = null, frames = 0, fpsT = start, fps = 0, size = 0;
+
+function sh(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
+  return s;
+}
+
+function build(src) {
+  const fs = src.replace(/^#version.*$/m, '#version 300 es\nprecision highp float;precision highp int;');
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
+  prog = p;
+  loc = gl.getUniformLocation(p, 't');
+  size = src.length;
+}
+
+function frame(now) {
+  if (prog) {
+    gl.useProgram(prog);
+    gl.uniform1i(loc, frozen !== null ? Math.round(frozen * 1000) : Math.round(now - start) % 109000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    frames++;
+    if (now - fpsT > 1000) { fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; }
+    info.textContent = `${size} bytes source, ${fps.toFixed(1)} fps` + (frozen !== null ? `, frozen at t=${frozen}s` : '');
+  }
+  if (frozen === null) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+async function poll() {
+  const src = await (await fetch('../scene.frag', { cache: 'no-store' })).text();
+  if (src !== last) {
+    last = src;
+    try {
+      build(src);
+      log.textContent = '';
+      if (frozen !== null) requestAnimationFrame(frame);
+    } catch (e) { log.textContent = e; }
+  }
+}
+
+// Soundtrack comes from the same C synth as the exe (make build/night-river.wav).
+document.getElementById('play').onclick = async () => {
+  const ac = new AudioContext();
+  const buf = await ac.decodeAudioData(await (await fetch('../build/night-river.wav', { cache: 'no-store' })).arrayBuffer());
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.connect(ac.destination);
+  src.start();
+  start = performance.now();
+};
+document.getElementById('save').onclick = () => {
+  const a = document.createElement('a');
+  a.download = 'night-river-4k.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+};
+poll();
+setInterval(poll, 1000);
+</script>
